@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Shop Điện Tử Talayn</title>
+
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+
+<style>
+.product-card {
+    transition: .2s;
+}
+.product-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 4px 10px rgba(0,0,0,.1);
+}
+.product-img {
+    height: 180px;
+    object-fit: cover;
+}
+</style>
+</head>
+
+<body>
+
+<nav class="navbar navbar-dark bg-dark mb-4">
+    <div class="container">
+        <span class="navbar-brand fw-bold">
+            🛍 Shop Điện Tử Talayn
+        </span>
+        
+        <a href="cart.html" class="text-white text-decoration-none">
+            🛒 Giỏ hàng: <span id="cart-count" class="badge bg-danger">0</span>
+        </a>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="row" id="product-list"></div>
+</div>
+
+<script>
+$(document).ready(function(){
+
+    loadProducts();
+
+    function loadProducts(){
+        $.get("api/products_api.php", function(res){
+            let data = JSON.parse(res);
+            let html = "";
+
+            $.each(data, function(i,p){
+
+                // Xử lý ảnh thông minh (giữ nguyên logic đã fix)
+                let img = p.image 
+                    ? p.image 
+                    : "images/no-image.png";
+
+                html += `
+                <div class="col-md-3 mb-4">
+                    <div class="card product-card h-100">
+                        <a href="product_detail.html?id=${p.id}">
+                            <img src="${img}" class="card-img-top product-img">
+                        </a>
+
+                        <div class="card-body">
+                            <h6 class="mb-1">${p.product_name}</h6>
+                            <small class="text-muted">${p.category_name ?? ""}</small>
+
+                            <p class="text-danger fw-bold mt-2">
+                                ${Number(p.price).toLocaleString()} ₫
+                            </p>
+                        </div>
+
+                        <div class="card-footer bg-white border-0">
+                            <button class="btn btn-primary w-100 add-cart"
+                                    data-id="${p.id}">
+                                Thêm vào giỏ
+                            </button>
+                        </div>
+                    </div>
+                </div>`;
+            });
+
+            $("#product-list").html(html);
+        });
+    }
+
+    $(document).on("click",".add-cart",function(){
+        let id = $(this).data("id");
+        $.post("api/add_to_cart.php",{product_id:id},function(res){
+            let data = JSON.parse(res);
+            if(data.status === "success"){
+                alert("Đã thêm vào giỏ hàng!");
+                $("#cart-count").text(data.total);
+            }
+        });
+    });
+
+});
+</script>
+
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Giỏ hàng của bạn</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-dark mb-4 shadow-sm">
+    <div class="container">
+        <a href="products.html" class="navbar-brand fw-bold">🛍 Shop Điện Tử Talayn</a>
+    </div>
+</nav>
+
+<div class="container bg-white p-4 rounded shadow-sm">
+    <h3 class="mb-4 fw-bold border-bottom pb-2">🛒 Giỏ hàng của bạn</h3>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col" style="width: 100px;">Ảnh</th>
+                    <th scope="col">Tên sản phẩm</th>
+                    <th scope="col">Đơn giá</th>
+                    <th scope="col" style="width: 100px;">SL</th>
+                    <th scope="col">Thành tiền</th>
+                    <th scope="col" style="width: 50px;">Xóa</th>
+                </tr>
+            </thead>
+            <tbody id="cart-body">
+                </tbody>
+        </table>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mt-4">
+        <a href="products.html" class="btn btn-outline-secondary">← Tiếp tục mua sắm</a>
+        <div class="text-end">
+            <h4 class="fw-bold text-danger">Tổng cộng: <span id="total-money">0 ₫</span></h4>
+            <button class="btn btn-primary btn-lg mt-2 px-5">Thanh toán ngay</button>
+        </div>
+    </div>
+</div>
+
+<script>
+$(document).ready(function(){
+    loadCart();
+
+    // Hàm tải giỏ hàng
+    function loadCart() {
+        $.getJSON("api/get_cart.php", function(res){
+            let html = "";
+            
+            if(res.status === "empty" || res.data.length === 0) {
+                html = `<tr><td colspan="6" class="text-center py-5">
+                            <h5 class="text-muted">Giỏ hàng đang trống trơn 😢</h5>
+                            <a href="products.html" class="btn btn-primary mt-3">Đi mua sắm ngay</a>
+                        </td></tr>`;
+                $("#total-money").text("0 ₫");
+            } else {
+                $.each(res.data, function(i, item){
+                    // Xử lý ảnh
+                    let img = (item.image && !item.image.includes("/")) ? "images/" + item.image : (item.image || "images/no-image.png");
+                    
+                    html += `
+                    <tr>
+                        <td><img src="${img}" style="width: 70px; height: 70px; object-fit: cover" class="rounded border"></td>
+                        <td class="fw-bold">${item.name}</td>
+                        <td>${Number(item.price).toLocaleString()} ₫</td>
+                        <td>
+                            <input type="number" value="${item.qty}" class="form-control text-center input-qty" style="width: 60px" readonly>
+                        </td>
+                        <td class="text-danger fw-bold">${Number(item.total_item).toLocaleString()} ₫</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-danger btn-remove" data-id="${item.id}">🗑</button>
+                        </td>
+                    </tr>`;
+                });
+                $("#total-money").text(Number(res.total_money).toLocaleString() + " ₫");
+            }
+            
+            $("#cart-body").html(html);
+        });
+    }
+
+    // Sự kiện Xóa sản phẩm (Bước 4)
+    $(document).on("click", ".btn-remove", function(){
+        if(!confirm("Bạn chắc chắn muốn xóa món này?")) return;
+        
+        let id = $(this).data("id");
+        $.post("api/remove_cart.php", {id: id}, function(res){
+            loadCart(); // Tải lại bảng sau khi xóa
+            // Cập nhật lại số trên Navbar nếu cần (logic riêng)
+        });
+    });
+});
+</script>
+
+</body>
+</html>

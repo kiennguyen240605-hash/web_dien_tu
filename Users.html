@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý Người dùng - Hệ thống QLSALE</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', sans-serif; }
+        
+        /* Giao diện Form nhập liệu (Màu xanh dương) */
+        .card-header-custom {
+            background-color: #0d6efd; 
+            color: white;
+            font-weight: bold;
+            padding: 12px 20px;
+        }
+        
+        /* Giao diện Bảng (Header màu đen) */
+        .table-header-black {
+            background-color: #212529;
+            color: white;
+            text-align: center;
+        }
+        
+        /* Nút bấm tùy chỉnh */
+        .btn-save-custom { background-color: #198754; color: white; border: none; }
+        .btn-save-custom:hover { background-color: #157347; color: white; }
+        
+        /* Nút phân trang */
+        .page-link { cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark bg-dark mb-4 shadow-sm">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="Dashboard.html">HỆ THỐNG QUẢN TRỊ</a>
+        <div class="d-flex align-items-center">
+            <span class="text-white me-3 small" id="userRoleName">Đang tải...</span>
+            <a href="api/auth_logout.php" class="btn btn-outline-secondary btn-sm">Đăng xuất</a>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+    
+    <div class="card shadow-sm mb-4 border-0">
+        <div class="card-header card-header-custom" id="formHeader">
+            <i class="fas fa-user-plus me-2"></i> Thêm Người Dùng Mới
+        </div>
+        <div class="card-body bg-white">
+            <form id="userForm">
+                <input type="hidden" id="userId" value="0"> <div class="row align-items-end g-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold small">Tên đăng nhập</label>
+                        <input type="text" class="form-control" id="username" placeholder="Nhập tên tài khoản...">
+                    </div>
+                    
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small">Mật khẩu</label>
+                        <input type="password" class="form-control" id="password" placeholder="Mặc định: 123456">
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold small">Vai trò</label>
+                        <select class="form-select" id="role">
+                            <option value="1">Admin (Quản trị)</option>
+                            <option value="2">Nhân viên bán hàng</option>
+                        </select>
+                    </div>
+
+                    <div class="col-md-2">
+                        <button type="button" class="btn btn-save-custom w-100 fw-bold" id="btnSave">
+                            <i class="fas fa-save me-1"></i> <span id="btnText">Lưu</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="row mt-2" id="cancelRow" style="display: none;">
+                    <div class="col-12 text-end">
+                        <button type="button" class="btn btn-link text-danger text-decoration-none small" id="btnCancelEdit">
+                            <i class="fas fa-times"></i> Hủy bỏ chỉnh sửa
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            <table class="table table-bordered table-hover mb-0 align-middle">
+                <thead class="table-header-black">
+                    <tr>
+                        <th width="5%">STT</th>
+                        <th>Tên đăng nhập</th>
+                        <th>Mật khẩu (Ẩn)</th>
+                        <th>Vai trò</th>
+                        <th width="15%">Hành động</th>
+                    </tr>
+                </thead>
+                <tbody id="userTableBody">
+                    </tbody>
+            </table>
+        </div>
+        <div class="card-footer bg-white border-top-0 py-3">
+            <nav><ul class="pagination justify-content-center mb-0" id="pagination"></ul></nav>
+        </div>
+    </div>
+</div>
+
+<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<script>
+$(document).ready(function() {
+    let currentPage = 1;
+    const limit = 5; 
+    let userRole = 0; 
+
+    // --- 1. KIỂM TRA QUYỀN ĐĂNG NHẬP ---
+    $.getJSON('api/auth_profile.php', function(res) {
+        if(res.status === 'error') { 
+            window.location.href = 'Login.html'; // Chưa đăng nhập thì đá về
+            return; 
+        }
+        userRole = res.id_vai_tro;
+        $('#userRoleName').text("Chào, " + res.ten_dang_nhap);
+        loadUsers(1); // Tải trang 1
+    });
+
+    // --- 2. HÀM TẢI DỮ LIỆU ---
+    function loadUsers(page = 1) {
+        currentPage = page;
+        $.getJSON(`api/user_search_paging.php?page=${page}`, function(res) {
+            let html = "";
+            if (res.data && res.data.length > 0) {
+                res.data.forEach((user, index) => {
+                    let stt = (page - 1) * limit + index + 1;
+                    let roleBadge = user.id_vai_tro == 1 ? '<span class="badge bg-primary">Admin</span>' : '<span class="badge bg-secondary">Nhân viên</span>';
+                    
+                    // Nút thao tác (Vàng / Đỏ)
+                    let buttons = `
+                        <button class="btn btn-sm btn-warning me-1 btn-edit fw-bold" title="Sửa">Sửa</button>
+                        <button class="btn btn-sm btn-danger btn-delete fw-bold" title="Xóa">Xóa</button>
+                    `;
+
+                    html += `
+                        <tr data-id="${user.id}" data-user="${user.ten_dang_nhap}" data-role="${user.id_vai_tro}">
+                            <td class="text-center fw-bold">${stt}</td>
+                            <td class="ps-3 fw-bold">${user.ten_dang_nhap}</td>
+                            <td class="text-center text-muted">••••••</td>
+                            <td class="text-center">${roleBadge}</td>
+                            <td class="text-center">${buttons}</td>
+                        </tr>`;
+                });
+            } else {
+                html = '<tr><td colspan="5" class="text-center py-4 text-muted">Không có dữ liệu nào.</td></tr>';
+            }
+            $('#userTableBody').html(html);
+            renderPagination(res.totalPages, res.currPage);
+        });
+    }
+
+    // --- 3. HÀM VẼ PHÂN TRANG (ĐÃ FIX LỖI) ---
+    function renderPagination(total, curr) {
+        let phtml = "";
+        
+        // Nút Trước
+        let prevDisabled = (curr == 1) ? "disabled" : "";
+        phtml += `<li class="page-item ${prevDisabled}"><a class="page-link" href="#" data-page="${curr - 1}">Trước</a></li>`;
+
+        // Các số trang
+        for (let i = 1; i <= total; i++) {
+            let active = (i == curr) ? "active" : "";
+            phtml += `<li class="page-item ${active}"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`;
+        }
+
+        // Nút Sau
+        let nextDisabled = (curr == total) ? "disabled" : "";
+        phtml += `<li class="page-item ${nextDisabled}"><a class="page-link" href="#" data-page="${curr + 1}">Sau</a></li>`;
+
+        $('#pagination').html(phtml);
+    }
+
+    // --- 4. SỰ KIỆN CHUYỂN TRANG (FIX LỖI KHÔNG QUA ĐƯỢC TRANG 2) ---
+    $(document).on('click', '.page-link', function(e) {
+        e.preventDefault();
+        let page = $(this).data('page'); // Lấy số trang từ thuộc tính data-page
+        if (page > 0) {
+            loadUsers(page); // Gọi lại hàm tải dữ liệu
+        }
+    });
+
+    // --- 5. NÚT LƯU DỮ LIỆU ---
+    $('#btnSave').click(function() {
+        let id = $('#userId').val();
+        let user = $('#username').val().trim();
+        let pass = $('#password').val().trim();
+        let role = $('#role').val();
+
+        if (user === "") return Swal.fire('Lỗi', 'Vui lòng nhập tên đăng nhập!', 'warning');
+
+        // Xác định là Thêm hay Sửa
+        let url = (id == "0" || id == "") ? 'api/user_add.php' : 'api/user_update.php';
+        
+        $.post(url, { id: id, username: user, role: role, password: pass }, function(res) {
+            resetForm(); // Xóa trắng form sau khi lưu
+            Swal.fire('Thành công', 'Đã lưu dữ liệu!', 'success');
+            loadUsers(currentPage); // Tải lại bảng
+        });
+    });
+
+    // --- 6. NÚT SỬA (Đưa dữ liệu lên Form) ---
+    $(document).on('click', '.btn-edit', function() {
+        let row = $(this).closest('tr');
+        
+        // Điền dữ liệu vào form
+        $('#userId').val(row.data('id'));
+        $('#username').val(row.data('user'));
+        $('#role').val(row.data('role'));
+        $('#password').val(''); // Reset ô mật khẩu
+
+        // Đổi giao diện sang chế độ "Sửa"
+        $('#btnText').text("Cập nhật");
+        $('#btnSave').removeClass('btn-save-custom').addClass('btn-warning text-dark');
+        $('#formHeader').css('background-color', '#ffc107').css('color', 'black').html('<i class="fas fa-edit me-2"></i> Cập nhật thông tin');
+        $('#cancelRow').fadeIn(); // Hiện nút Hủy
+
+        // Cuộn lên đầu trang
+        $('html, body').animate({ scrollTop: 0 }, 'fast');
+    });
+
+    // --- 7. NÚT HỦY SỬA ---
+    $('#btnCancelEdit').click(function() { resetForm(); });
+
+    function resetForm() {
+        $('#userId').val('0');
+        $('#username').val('');
+        $('#password').val('');
+        $('#role').val('1');
+        
+        // Trả về giao diện "Thêm mới"
+        $('#btnText').text("Lưu");
+        $('#btnSave').removeClass('btn-warning text-dark').addClass('btn-save-custom');
+        $('#formHeader').css('background-color', '#0d6efd').css('color', 'white').html('<i class="fas fa-user-plus me-2"></i> Thêm Người Dùng Mới');
+        $('#cancelRow').hide();
+    }
+
+    // --- 8. NÚT XÓA ---
+    $(document).on('click', '.btn-delete', function() {
+        let id = $(this).closest('tr').data('id');
+        Swal.fire({
+            title: 'Xóa tài khoản này?',
+            text: "Không thể khôi phục sau khi xóa!",
+            icon: 'error',
+            showCancelButton: true,
+            confirmButtonColor: '#d33',
+            confirmButtonText: 'Xóa ngay'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                $.post('api/user_delete.php', { id: id }, function() {
+                    loadUsers(currentPage);
+                    Swal.fire('Đã xóa', '', 'success');
+                });
+            }
+        });
+    });
+});
+</script>
+
+</body>
+</html>
